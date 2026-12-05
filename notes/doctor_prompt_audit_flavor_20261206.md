@@ -77,3 +77,4 @@
 - ⛔ 표시가 빠진 줄 0(바꾼 세 줄에 ⛔ 없음).
 - `l0_measure` ⓐ1 9,745 → 9,708B(−37B). 초과 161.8%는 기존 감수분(kee 8/12), 이번에 늘지 않음 · ⓐ2 OK.
 - #3·#4는 admin이 flavor에 배포 서버 현재 값을 직접 1줄 주면 다음 회차에 고친다.
+- (추가) #3·#4: admin `flavor_admin_20261206_060953` 실측(12-06 06:1x) = 배포 서버 **leoserver**(systemd flavor.service · /home/leo/apps/flavor), mukl에는 flavor 프로세스 없음 ⇒ L37 역할표 「mukl (Mac mini 서버)」 → 「leoserver (서버)」, L157 「서버: mushin@mac-mini」 → 「서버: leoserver · /home/leo/apps/flavor」. ⓐ1 9,708 → 9,723B(+15B, 오늘 시작 9,745B보다 작음). 근거 줄 L111–112는 그대로.

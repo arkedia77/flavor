@@ -35,7 +35,7 @@
 ## 역할 분리
 
 ```
-olive (Leo+나)            mukl (Mac mini 서버)
+olive (Leo+나)            leoserver (서버)
 ─────────────────         ──────────────────
 프로젝트 총괄              서버 배포 (git pull + restart)
 엔진 설계·코드 작성        DB 관리 (실 서버 DB)
@@ -156,7 +156,7 @@ from/to는 프로젝트명만 사용 (머신명 mukl/olive/reklcli 금지) — �
 ## 배포
 
 ```
-서버: mushin@mac-mini
+서버: leoserver · /home/leo/apps/flavor
 프로세스: gunicorn (systemd flavor.service)
 터널: Cloudflare → flavor.arkedia.work → localhost:8000
 재시작: sudo systemctl restart flavor
