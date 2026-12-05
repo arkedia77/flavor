@@ -12,7 +12,6 @@
 
 **목적**: 설문 기반 취향 분석 + 사주 검증 게이트 + 피드백 학습 서비스
 **서비스 URL**: https://flavor.arkedia.work
-**최종 수정**: 2026-07-10
 **엔진 버전**: Leoflavor v0.2 (설계서: docs/ENGINE_V02_DESIGN.md)
 
 ---
@@ -24,7 +23,7 @@
    커밋된 하네스(scripts/validate_saju_signal.py)가 Stage 2(n≥200) 기준을 통과한
    차원만 Leo 승인 커밋으로 개방. 기준 원문은 설계서 §4 (pre-registered, 사후 변경 금지)
 2. **사주 = 마케팅 훅 + 검증 대상 prior** (페르소나는 유지, prior는 게이트 뒤에서 대기)
-   ★마케팅 방법론 **정본 = Notion 「사주 마케팅 정본 — 원천 학습 재시작」(`40a76e47daa381e4b02ed8aeb0afd003`)**.
+   ★마케팅 방법론 **정본 = Notion flavor 정본(`40a76e47daa381e4b02ed8aeb0afd003`)**.
    LEO 10-31 「모든 건 다시 시작 — 가장 마지막 정본으로 업데이트하고 관리」 ⇒ 새 학습은 새 페이지가 아니라 **그 정본을 갱신**(이력 한 줄).
    3/12 노션 3건은 「대체됨」 — ⛔근거로 인용 금지(학술 인용 4건 원문 불일치)
 3. **피드백이 추천을 개선** (유사 유저 기반 학습 루프 — v0.2에서 배선 완료)
@@ -97,7 +96,7 @@ agent-comm 태스크 발행     Cloudflare 터널 운영
 - B2B API, 배치 처리, 테스트에서 독립 사용 가능해야 함
 
 ### 3. 기존 데이터 호환
-- /result/<id> URL 기존 60건 정상 동작 보장
+- `/result/<id>` 결과 링크는 계속 열려야 한다(이미 공유된 링크 보호)
 - DB 스키마 유지 — 실 테이블 **4종**: `submissions` · `feedbacks` · `milestones` · **`users`**
   (`users`는 카카오 로그인용. 키 미주입이라 현재 0행이고 `KAKAO_LOGIN_ENABLED=False`)
 - ⛔**`persons` 테이블은 없다** — person 중복제거는 `scripts/data_io.py dedupe_persons()`가
