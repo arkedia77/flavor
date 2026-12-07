@@ -18,15 +18,15 @@ elements.counts는 그 실패 베이스라인과의 대조를 위해 유지하�
 
 import math
 
-from lunar_python import Solar
 from lunar_python.util import LunarUtil
 
 from engines.sipsin import (
     STEM_ELEMENT, STEM_POLARITY, BRANCH_ELEMENT, BRANCH_POLARITY,
-    PRODUCES, OVERCOMES, SIPSIN_NAMES, _to_kr,
+    PRODUCES, OVERCOMES, SIPSIN_NAMES, _to_kr, eight_chars, DEFAULT_TZ,
 )
 
-SCHEMA_VERSION = "sf-3"  # sf-3: 별격 감지 + 록겁(건록/양인) 격명 + 별격 순세 용신 (2026-07-11)
+SCHEMA_VERSION = "sf-5"  # sf-5: 출생지 시계 → 년·월주는 순간 기준(UTC+8 환산), 일·시주는 벽시계 + 시 모름 절입일 월주 불확정 표시 (2026-12-07)
+# sf-4(국 감지)는 검증 후 미채택이라 번호를 건너뛴다. sf-3: 별격 감지 + 록겁 격명 + 별격 순세 용신 (2026-07-11)
 
 ELEMENTS = ["목", "화", "토", "금", "수"]
 _EL_IDX = {el: i for i, el in enumerate(ELEMENTS)}
@@ -210,15 +210,19 @@ def _sipsin_of(day_stem: str, target_stem: str) -> str:
 #   "hour_known": bool,
 # }
 
-def _build_chart_from_date(year, month, day, hour):
-    hour_known = hour is not None
-    solar = Solar.fromYmdHms(year, month, day, hour if hour_known else 12, 0, 0)
-    ba = solar.getLunar().getEightChar()
+def _ym_pillars(ba):
+    return (_to_kr(ba.getYearGan()) + _to_kr(ba.getYearZhi()),
+            _to_kr(ba.getMonthGan()) + _to_kr(ba.getMonthZhi()))
 
-    stems = [("년간", _to_kr(ba.getYearGan())), ("월간", _to_kr(ba.getMonthGan()))]
+
+def _build_chart_from_date(year, month, day, hour, tz=DEFAULT_TZ):
+    hour_known = hour is not None
+    ym, ba = eight_chars(year, month, day, hour if hour_known else 12, tz=tz)
+
+    stems = [("년간", _to_kr(ym.getYearGan())), ("월간", _to_kr(ym.getMonthGan()))]
     branches = [
-        ("년지", _to_kr(ba.getYearZhi()), [_to_kr(g) for g in ba.getYearHideGan()]),
-        ("월지", _to_kr(ba.getMonthZhi()), [_to_kr(g) for g in ba.getMonthHideGan()]),
+        ("년지", _to_kr(ym.getYearZhi()), [_to_kr(g) for g in ym.getYearHideGan()]),
+        ("월지", _to_kr(ym.getMonthZhi()), [_to_kr(g) for g in ym.getMonthHideGan()]),
         ("일지", _to_kr(ba.getDayZhi()), [_to_kr(g) for g in ba.getDayHideGan()]),
     ]
     pillars = {
@@ -226,6 +230,15 @@ def _build_chart_from_date(year, month, day, hour):
         "월주": stems[1][1] + branches[1][1],
         "일주": _to_kr(ba.getDayGan()) + branches[2][1],
     }
+    # 시 모름: 그날 안에서 절입이 지나가면 년·월주를 하나로 정할 수 없다 → 두 후보를 남긴다.
+    # 계산은 지금처럼 정오 기준으로 하되, 결과가 불확정임을 표시한다.
+    uncertain = {}
+    if not hour_known:
+        first = _ym_pillars(eight_chars(year, month, day, 0, 0, tz=tz)[0])
+        last = _ym_pillars(eight_chars(year, month, day, 23, 59, tz=tz)[0])
+        for i, name in enumerate(("년주", "월주")):
+            if first[i] != last[i]:
+                uncertain[name] = [first[i], last[i]]
     if hour_known:
         stems.append(("시간", _to_kr(ba.getTimeGan())))
         tz = _to_kr(ba.getTimeZhi())
@@ -233,7 +246,8 @@ def _build_chart_from_date(year, month, day, hour):
         pillars["시주"] = stems[2][1] + tz
 
     return {"day_stem": _to_kr(ba.getDayGan()), "stems": stems,
-            "branches": branches, "pillars": pillars, "hour_known": hour_known}
+            "branches": branches, "pillars": pillars, "hour_known": hour_known,
+            "pillars_uncertain": uncertain}
 
 
 def _build_chart_from_pillars(pillars: dict):
@@ -591,6 +605,7 @@ def _features_from_chart(chart, input_info, params=None) -> dict:
         "schema_version": SCHEMA_VERSION,
         "input": input_info,
         "pillars": chart["pillars"],
+        "pillars_uncertain": chart.get("pillars_uncertain", {}),
         "day_master": {"stem": day_stem, "element": STEM_ELEMENT[day_stem],
                        "polarity": STEM_POLARITY[day_stem]},
         "sipsin": sipsin,
@@ -606,17 +621,22 @@ def _features_from_chart(chart, input_info, params=None) -> dict:
 
 # ── 메인 진입점 ──
 
-def extract_features(year: int, month: int, day: int, hour=None, params=None) -> dict:
+def extract_features(year: int, month: int, day: int, hour=None, params=None,
+                     tz=DEFAULT_TZ) -> dict:
     """생년월일(시) → 사주 피처 벡터. 완전 결정적, JSON-serializable.
 
     hour=None이면 시주 슬롯을 제외하고 재정규화한다 (가짜 12시 주입 금지 —
     일주 산출용 lunar 호출만 12시 고정, 시주는 어떤 피처에도 안 들어감).
+    이때 그날 안에서 절입이 지나가면 pillars_uncertain에 년·월주 두 후보를 남긴다.
+
+    tz: 출생지 시간대(IANA). 기본 Asia/Seoul. None이면 입력 시계를 lunar_python에 그대로
+    넣는다(sf-3까지의 동작 — 지난 분석 재현용).
     """
     hour_known = hour is not None
-    chart = _build_chart_from_date(year, month, day, hour)
+    chart = _build_chart_from_date(year, month, day, hour, tz=tz)
     return _features_from_chart(chart, {
         "year": year, "month": month, "day": day,
-        "hour": hour if hour_known else None, "hour_known": hour_known,
+        "hour": hour if hour_known else None, "hour_known": hour_known, "tz": tz,
     }, params)
 
 

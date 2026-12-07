@@ -2,6 +2,20 @@
 
 ---
 
+## 2026-12-07 — 출생 시각 처리 교정 (sf-5 · LEO 승인 슬랙 12-07 「응 그 부분 고친것도 정리하면서 해」)
+
+### Fixed (엔진 계산 — ENGINE_VERSION 0.2 유지, 피처 판만 sf-3 → sf-5)
+- `engines/sipsin.py` `eight_chars()` 신설: 출생지 벽시계(기본 `Asia/Seoul`)를 받아 **년·월주는 출생 순간을 UTC+8 시계로 바꿔**(lunar_python 절입 기준, 과거 한국 표준시 UTC+8:30·서머타임 반영), **일·시주는 벽시계 그대로** 계산. 종전에는 한국 시계를 그대로 넣어 절입 직전 1시간 안 출생(과거 시기는 30분·2시간)이 다음 달로 갔다.
+- `engines/saju_features.py`: `extract_features(..., tz="Asia/Seoul")`. `tz=None`이면 sf-3 동작(지난 분석 재현용). `scripts/og_saju_screen.py`는 `tz=None`으로 고정(비한국 출생 · 11-03 리포트 재현).
+- 시 모름 + 그날 절입이면 `pillars_uncertain`에 년·월주 두 후보를 남긴다(계산은 정오 그대로). 1940–2010년 생일의 3.3%.
+
+### New (시험)
+- `tests/test_saju_time.py` 9건 — 공개 정답지 `tests/fixtures/saju_calendar_data/`(CC BY 4.0, NOTICE.md) 대조: 절입 2,376건 전후 4,752점 전부 일치(종전 동작은 2,376점 틀림 = 양성 통제), 일진 1,985일 일치, 0시대 일주 보존, 불확정 표시.
+- ⚠ 경고 고정: lunar_python의 음력은 중국 음력이라 한국(KASI) 음력과 1902–2049년 중 3.6%의 날이 어긋난다 ⇒ 카카오 음력 생일 변환에는 쓰지 않는다.
+- 근거 문서: `docs/research/saju_time_and_adoption_20261207.md`. 배포는 별도 승인.
+
+---
+
 ## 2026-07-11 — 오염 차단 UX + 별격 감지 (sf-3)
 
 ### Changed (오염 차단 — Leo 승인)

@@ -68,7 +68,7 @@ def load_rows(path):
 def features(rec, cache):
     key = f'{rec["y"]}-{rec["m"]}-{rec["d"]}-{rec["h"]}'
     if key not in cache:
-        o = extract_features(rec["y"], rec["m"], rec["d"], rec["h"])
+        o = extract_features(rec["y"], rec["m"], rec["d"], rec["h"], tz=None)  # 비한국 출생 · sf-3 동작 고정(11-03 리포트 재현)
         p = o["pillars"]
         cache[key] = {
             "day_stem": o["day_master"]["stem"],

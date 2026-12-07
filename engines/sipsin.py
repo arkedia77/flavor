@@ -1,10 +1,20 @@
 """십신(十神) 엔진 — lunar_python (6tail/lunar) 기반 만세력
 
 절기 기반 년주/월주 경계, JDN 기반 일주, 시주 완전 계산.
-한국 명리학 기준 KST 직접 사용.
+
+입력 시각은 출생지 벽시계(기본 Asia/Seoul)다. lunar_python의 절입 시각은 UTC+8
+(중국 표준시) 기준이므로(2,388건 대조 = 480분, docs/research/saju_time_and_adoption_20261207.md),
+년주·월주는 출생 순간을 UTC+8 시계로 바꿔 계산하고, 일주·시주는 출생지 벽시계 그대로 계산한다.
+한꺼번에 UTC+8로 바꾸면 0–1시 출생의 일주가 전날로 밀린다.
 """
 
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
 from lunar_python import Solar
+
+DEFAULT_TZ = "Asia/Seoul"
+_LUNAR_TZ = timezone(timedelta(hours=8))  # lunar_python 절기 시각의 기준 시계
 
 # ── 한자 → 한글 매핑 ──
 _STEM_CK = {
@@ -60,10 +70,40 @@ SIPSIN_NAMES = [
 ]
 
 
+def _eight_char_at(dt: datetime):
+    return Solar.fromYmdHms(dt.year, dt.month, dt.day, dt.hour, dt.minute, 0).getLunar().getEightChar()
+
+
+def eight_chars(year: int, month: int, day: int, hour: int = 12, minute: int = 0,
+                tz=DEFAULT_TZ):
+    """(년·월주용, 일·시주용) EightChar 쌍.
+
+    년·월주용 = 출생 순간을 UTC+8 시계로 바꾼 것(과거 표준시·서머타임은 tz 자료로 반영).
+    일·시주용 = 출생지 벽시계 그대로. tz=None이면 둘 다 입력 시계 그대로(sf-3까지의 동작).
+    """
+    local = datetime(year, month, day, hour, minute)
+    day_hour = _eight_char_at(local)
+    if tz is None:
+        return day_hour, day_hour
+    lunar_clock = local.replace(tzinfo=ZoneInfo(tz)).astimezone(_LUNAR_TZ).replace(tzinfo=None)
+    return _eight_char_at(lunar_clock), day_hour
+
+
 def _get_eight_char(year: int, month: int, day: int, hour: int = 12):
-    """한국 명리학 기준 KST 시간 그대로 EightChar 반환"""
-    solar = Solar.fromYmdHms(year, month, day, hour, 0, 0)
-    return solar.getLunar().getEightChar()
+    """v0.1 호환 표면 — 년·월주는 순간 기준, 일·시주는 벽시계 기준으로 섞은 결과를
+    개별 getter로 꺼내 쓰는 호출부를 위해 남긴다. 새 코드는 eight_chars()를 쓴다."""
+    return _MixedEightChar(*eight_chars(year, month, day, hour))
+
+
+class _MixedEightChar:
+    """년·월 getter는 순간 기준, 일·시 getter는 벽시계 기준 EightChar로 위임."""
+    _YM = ("getYearGan", "getYearZhi", "getYearHideGan", "getMonthGan", "getMonthZhi", "getMonthHideGan")
+
+    def __init__(self, ym, dh):
+        self._ym, self._dh = ym, dh
+
+    def __getattr__(self, name):
+        return getattr(self._ym if name in self._YM else self._dh, name)
 
 
 def calc_pillars(year: int, month: int, day: int) -> dict:
